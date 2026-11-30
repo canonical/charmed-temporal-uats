@@ -301,9 +301,26 @@ uats-cos server_model="" workers_model="" cos_model="":
     # Give some time to execute workflow and for metrics to flow to COS
     sleep 60
 
-    goss --gossfile goss.yaml --gossfile cos.goss.yaml validate --retry-timeout=1200s --sleep 60s --color
+    # goss accepts a single --gossfile value; passing it twice silently runs
+    # only the last file. Validate the base deployment and COS checks separately.
+    goss --gossfile goss.yaml validate --retry-timeout=1200s --sleep 60s --color
+    goss --gossfile cos.goss.yaml validate --retry-timeout=1200s --sleep 60s --color
 
     tox -e uats-cos -- \
+        --server-model="${server_model:-temporal-server-uats-${model_suffix}}" \
+        --workers-model="${workers_model:-temporal-workers-uats-${model_suffix}}" \
+        --cos-model="${cos_model:-cos-uats-${model_suffix}}"
+
+# Execute AuthN/AuthZ UATs
+uats-auth server_model="" workers_model="" cos_model="":
+    #!/usr/bin/bash
+    set -euxo pipefail
+
+    goss validate --retry-timeout=900s --sleep 60s --color
+
+    model_suffix=$(just get-model-suffix)
+
+    tox -e uats-auth -- \
         --server-model="${server_model:-temporal-server-uats-${model_suffix}}" \
         --workers-model="${workers_model:-temporal-workers-uats-${model_suffix}}" \
         --cos-model="${cos_model:-cos-uats-${model_suffix}}"
@@ -313,6 +330,9 @@ uats server_model="" workers_model="" cos_model="":
     just uats-namespace-isolation ${server_model} ${workers_model} ${cos_model}
     just uats-ingress ${server_model} ${workers_model} ${cos_model}
     just uats-cos ${server_model} ${workers_model} ${cos_model}
+    # Auth UATs run last: they enable auth-enabled on the shared deployment and
+    # restore it in teardown.
+    just uats-auth ${server_model} ${workers_model} ${cos_model}
 
 get-system-state:
     #!/usr/bin/bash
