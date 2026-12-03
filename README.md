@@ -11,6 +11,7 @@ Charmed Temporal UATs are implemented as pytests. This repository surfaces a `ju
 1. Temporal namespace isolation: Will start workflow runs in workers that are configured in separate Temporal namespaces. Assertions ensure workflows and their runs are scoped to the namespace they belong to.
 2. Ingress: Will ensure that it is possible to access Temporal UI via Ingress (nginx) that is configured to use TLS.
 3. Canonical Observability Stack (COS): Will ensure that Temporal server {metrics,alerts,dashboards,logs} are present in integrated COS. Also ensure Temporal worker {metrics,dashboards,logs} are present in integrated COS.
+4. Authentication and authorization: Will enable Temporal's Google-OAuth-compatible authentication backed by OpenFGA and verify anonymous, invalid-credential, namespace-role, admin, UI, worker, TLS and scale-out behavior end to end.
 
 ## Dependency Requirements
 
@@ -56,7 +57,7 @@ uv tool install tox
 uv tool install "jubilant>=1.13.0"
 just install-nginx-controller
 just deploy-temporal [track] [worker_track] [risk]
-just uats-{namespace-isolation,ingress,cos}
+just uats-{namespace-isolation,ingress,cos,auth}
 ```
 
 The `track`, `worker_track`, and `risk` arguments are optional and default to `1.31`, `2.0`, and `edge` respectively. For example, to test against `1.31/beta`:

@@ -22,6 +22,7 @@ from .helpers import start_workflow
 logger = logging.getLogger(__name__)
 
 
+@pytest.mark.dependency()
 async def test_python_workflow(juju_server_model: jubilant.Juju):
     """Test to ensure that the python workflow can be executed"""
     logger.info("Creating python workflow manually")
@@ -67,6 +68,7 @@ async def test_python_workflow(juju_server_model: jubilant.Juju):
     )
 
 
+@pytest.mark.dependency()
 async def test_go_workflow(juju_server_model: jubilant.Juju):
     """Test to ensure that the go workflow can be executed"""
     logger.info("Creating go workflow manually")

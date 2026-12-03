@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"time"
 
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
@@ -24,11 +25,15 @@ import (
 // and keep it refreshed; this test workload lives shorter than the token's
 // lifetime, so a single static fetch is enough.
 func oidcApiKey() string {
-	resp, err := http.PostForm(os.Getenv("TEMPORAL_OIDC_TOKEN_URI"), url.Values{})
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.PostForm(os.Getenv("TEMPORAL_OIDC_TOKEN_URI"), url.Values{})
 	if err != nil {
 		log.Fatalln("OIDC token fetch failed:", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		log.Fatalln("OIDC token fetch returned non-200 status:", resp.Status)
+	}
 	var out struct {
 		IDToken string `json:"id_token"`
 	}

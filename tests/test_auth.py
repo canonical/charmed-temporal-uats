@@ -189,9 +189,11 @@ def auth_enabled(juju_server_model: jubilant.Juju, juju_workers_model: jubilant.
     """Enable OpenFGA-backed auth on the deployed temporal-k8s, then restore the previous config."""
     juju = juju_server_model
 
-    if OPENFGA_APP not in juju.status().apps:
+    deployed_openfga = OPENFGA_APP not in juju.status().apps
+    if deployed_openfga:
         juju.deploy(OPENFGA_APP, channel="2.0/stable", trust=True)
-    if not relation_present(juju, f"{OPENFGA_APP}:database"):
+    added_database_relation = not relation_present(juju, f"{OPENFGA_APP}:database")
+    if added_database_relation:
         juju.integrate(f"{OPENFGA_APP}:database", "postgresql-k8s:database")
     juju.wait(
         lambda s: jubilant.all_active(s, OPENFGA_APP) and jubilant.all_agents_idle(s, OPENFGA_APP),
@@ -204,8 +206,10 @@ def auth_enabled(juju_server_model: jubilant.Juju, juju_workers_model: jubilant.
     juju.config(APP_NAME, AUTH_CONFIG)
     # From here on the shared deployment is modified: a failed setup must
     # restore it as well, or the next UAT suite runs against auth.
+    added_openfga_relation = False
     try:
-        if not relation_present(juju, f"{APP_NAME}:openfga"):
+        added_openfga_relation = not relation_present(juju, f"{APP_NAME}:openfga")
+        if added_openfga_relation:
             juju.integrate(f"{APP_NAME}:openfga", f"{OPENFGA_APP}:openfga")
 
         # The server stays blocked ("missing openfga authorization model") until
@@ -259,6 +263,13 @@ def auth_enabled(juju_server_model: jubilant.Juju, juju_workers_model: jubilant.
             else:
                 wait_server_applied(juju, absent=("AUTH_ENABLED",))
             wait_active(juju_workers_model, *WORKER_APPS, timeout=600)
+            if added_openfga_relation:
+                remove_relation(juju, f"{APP_NAME}:openfga", f"{OPENFGA_APP}:openfga")
+            if added_database_relation and not deployed_openfga:
+                remove_relation(juju, f"{OPENFGA_APP}:database", "postgresql-k8s:database")
+            if deployed_openfga and OPENFGA_APP in juju.status().apps:
+                juju.remove_application(OPENFGA_APP)
+                juju.wait(lambda s: OPENFGA_APP not in s.apps, timeout=600)
 
 
 @pytest.fixture(scope="module")
@@ -433,6 +444,7 @@ class TestAuthBasics:
 class TestAuthRules:
     """OpenFGA rule lifecycle: add, inspect, validate, role enforcement, token verification."""
 
+    @pytest.mark.dependency()
     def test_add_rules_grants_access(self, juju_server_model: jubilant.Juju, frontend):
         """Adding users to groups and groups to namespaces grants the roles."""
         for rule in [*MEMBERSHIPS, *GRANTS]:
@@ -639,6 +651,7 @@ class TestAuthRules:
         assert any('"GET /oauth2/v3/tokeninfo HTTP/1.1" 200' in line for line in lookups), lookups
 
 
+@pytest.mark.dependency(depends=["TestAuthRules::test_add_rules_grants_access"])
 class TestAdminCli:
     """temporal-admin-k8s cli action under auth."""
 
@@ -730,6 +743,7 @@ def ui_operation_status(frontend, base, namespace, operation, token=None, id_tok
     return ui_call(base, namespace, operation, token, id_token, workflow_id)
 
 
+@pytest.mark.dependency(depends=["TestAuthRules::test_add_rules_grants_access"])
 class TestUi:
     """temporal-ui-k8s under server-side auth, through the UI's HTTP API.
 
@@ -875,6 +889,7 @@ class TestUi:
         assert response.status_code == 400, response.text
 
 
+@pytest.mark.dependency(depends=["TestAuthRules::test_add_rules_grants_access"])
 class TestScaleOut:
     """Auth enforcement across scaled units."""
 
@@ -946,6 +961,7 @@ class TestWorkers:
         )
 
 
+@pytest.mark.dependency(depends=["TestAuthRules::test_add_rules_grants_access"])
 class TestAuthLifecycle:
     """Rule removal, admin-group reconfiguration and auth disable/re-enable."""
 
@@ -1019,8 +1035,8 @@ def frontend_tls(auth_enabled):
     """Put the temporal-k8s frontend on TLS for one class and hand its clients the CA.
 
     Relates temporal-k8s:frontend-certificates, temporal-admin-k8s:receive-ca-cert
-    and, only when the deployed UI charm defines it, temporal-ui-k8s:receive-ca-cert 
-    to the self-signed-certificates app deployed by the justfile, 
+    and, only when the deployed UI charm defines it, temporal-ui-k8s:receive-ca-cert
+    to the self-signed-certificates app deployed by the justfile,
     and removes the relations on teardown.
 
     Yields whether the UI was wired to the CA, so the UI-over-TLS test can
