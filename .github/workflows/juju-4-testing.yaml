@@ -60,5 +60,6 @@ jobs:
       test-commands: >-
         ["just deploy-temporal 1.31 2.0 edge 16/stable true && just uats-namespace-isolation",
         "just deploy-temporal 1.31 2.0 edge 16/stable true && just uats-ingress",
-        "just deploy-temporal 1.31 2.0 edge 16/stable true && just uats-cos"]
+        "just deploy-temporal 1.31 2.0 edge 16/stable true && just uats-cos",
+        "just deploy-temporal 1.31 2.0 edge 16/stable true && just uats-auth"]
       issue-labels: juju-4,bug
