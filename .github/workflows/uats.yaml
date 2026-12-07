@@ -42,6 +42,11 @@ jobs:
     # runners share IPs that are frequently already exhausted.
     runs-on: self-hosted-linux-amd64-resolute-large
     timeout-minutes: 60
+    services:
+      registry:
+        image: public.ecr.aws/docker/library/registry:2.7
+        ports:
+          - 5000:5000
     strategy:
       matrix:
         uat:

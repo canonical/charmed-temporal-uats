@@ -16,7 +16,8 @@ stop-local-registry:
 
 [private]
 start-local-registry:
-    docker start registry || docker run -d -p 5000:5000 --name registry registry:2.7
+    curl -sf http://localhost:5000/v2/ >/dev/null || docker start registry || docker run -d -p 5000:5000 --name registry public.ecr.aws/docker/library/registry:2.7
+
 
 [private]
 push-to-local-registry rock_filepath registry tag: (start-local-registry)
