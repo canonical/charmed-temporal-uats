@@ -16,7 +16,7 @@ stop-local-registry:
 
 [private]
 start-local-registry:
-    curl -sf http://localhost:5000/v2/ >/dev/null || docker start registry || docker run -d -p 5000:5000 --name registry public.ecr.aws/docker/library/registry:2.7
+    docker start registry || docker run -d -p 5000:5000 --name registry public.ecr.aws/docker/library/registry:2.7
 
 
 [private]
