@@ -25,9 +25,8 @@ def start_workflow(
     Returns:
         (Workflow ID, Run ID) for the started run of the workflow
     """
-    # TODO: use temporal-admin-k8s/leader (once https://github.com/canonical/jubilant/issues/214 resolved)
     action = juju.run(
-        unit="temporal-admin-k8s/0",
+        unit="temporal-admin/leader",
         action="cli",
         params={
             "args": f"""workflow start --namespace {namespace} --task-queue {task_queue} --type {workflow_classname} {f'--input "{input}"' if input else ""}""".strip(),

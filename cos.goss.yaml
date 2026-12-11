@@ -41,6 +41,6 @@ command:
       loki_ip=$(juju status --model "cos-uats-${model_suffix}" | grep loki/0 | awk '{print $4}');
       curl --max-time 5 -s "http://${loki_ip}:3100/loki/api/v1/series";
     stdout:
-    - "temporal-k8s"
+    - "temporal-frontend"
     - "temporal-worker-k8s-python"
     timeout: 30000

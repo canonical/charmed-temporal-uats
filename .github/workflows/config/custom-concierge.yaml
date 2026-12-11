@@ -37,3 +37,5 @@ host:
       channel: latest/stable
     yq:
       channel: latest/stable
+    terraform:
+      channel: latest/stable

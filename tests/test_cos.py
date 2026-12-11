@@ -143,10 +143,10 @@ def test_temporal_log_stream_exists(cos_model: jubilant.Juju):
     assert temporal_server_stream["pebble_service"] == "temporal-server", (
         "Unexpected pebble service in temporal server loki stream"
     )
-    assert temporal_server_stream["juju_unit"] == "temporal-k8s/0", (
+    assert temporal_server_stream["juju_unit"] == "temporal-frontend/0", (
         "Unexpected unit name in temporal server loki stream"
     )
-    assert temporal_server_stream["juju_application"] == "temporal-k8s", (
+    assert temporal_server_stream["juju_application"] == "temporal-frontend", (
         "Unexpected application name in temporal server loki stream"
     )
 
