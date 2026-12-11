@@ -277,13 +277,17 @@ retry-setup-schema:
             --delay 2 \
             --timeout 900; then
             echo "temporal-admin schema migration failed (attempt ${attempt}); re-running setup-schema"
+            # The blocked status hides the temporal-sql-tool error, so print the unit's recent warnings and errors.
+            juju debug-log --model "${model}" --include temporal-admin/0 --level WARNING --no-tail --lines 100 || true
             # Re-running while pgbouncer reloads its backend fails immediately with the same error.
             jubilant wait 'jubilant.all_active(status, "pgbouncer", "postgresql-k8s")' \
                 --model "${model}" \
                 --successes 10 \
                 --delay 3 \
                 --timeout 600 || true
-            juju run --model "${model}" temporal-admin/0 setup-schema --wait 10m || true
+            juju run --model "${model}" temporal-admin/0 setup-schema --wait 10m \
+                || juju debug-log --model "${model}" --include temporal-admin/0 --level WARNING --no-tail --lines 100 \
+                || true
             sleep 30
             continue
         fi
