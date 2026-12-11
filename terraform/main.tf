@@ -11,8 +11,12 @@ module "charmed_temporal" {
   temporal_server = {
     channel = var.temporal_channel
     config = {
-      num-history-shards = "1"
-      auth-enabled       = "false"
+      num-history-shards         = "1"
+      auth-enabled               = "false"
+      persistence-max-conns      = "6"
+      persistence-max-idle-conns = "4"
+      visibility-max-conns       = "3"
+      visibility-max-idle-conns  = "2"
     }
   }
 
@@ -32,7 +36,15 @@ module "charmed_temporal" {
     channel  = var.postgresql_channel
     base     = var.postgresql_base
     config = {
-      profile = "production"
+      profile = "testing"
+    }
+  }
+
+  # Session pooling holds server connections open; keep the temporal servers'
+  # totals under this cap so temporal-admin can still run schema migrations.
+  pgbouncer = {
+    config = {
+      max_db_connections = "25"
     }
   }
 

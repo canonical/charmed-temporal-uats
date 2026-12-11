@@ -148,7 +148,7 @@ apply temporal_channel="1.31/edge" temporal_worker_channel="2.0/edge" postgresql
                 --model "${server_model}" \
                 --channel "${postgresql_channel}" \
                 --constraints arch=amd64 \
-                --config profile=production \
+                --config profile=testing \
                 --trust \
                 --force
         fi
