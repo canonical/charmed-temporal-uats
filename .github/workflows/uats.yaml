@@ -80,7 +80,7 @@ jobs:
           sudo rm -rf /run/containerd || true
 
           sudo snap install concierge --classic
-          sudo -E concierge prepare -c .github/workflows/custom-concierge.yaml --juju-channel "$JUJU_CHANNEL"
+          sudo -E concierge prepare -c .github/workflows/config/custom-concierge.yaml --juju-channel "$JUJU_CHANNEL"
           sudo k8s enable ingress
           sudo k8s kubectl config view --raw > ~/.kube/config
           uv tool install tox

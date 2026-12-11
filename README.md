@@ -58,7 +58,7 @@ A weekly workflow (`juju-4-testing.yaml`) runs the same UATs every Monday agains
 ### Locally (fresh environment)
 
 ```bash
-sudo -E concierge prepare -c .github/workflows/custom-concierge.yaml
+sudo -E concierge prepare -c .github/workflows/config/custom-concierge.yaml
 sudo k8s kubectl config view --raw > ~/.kube/config
 uv tool install tox
 uv tool install "jubilant>=1.13.0"
