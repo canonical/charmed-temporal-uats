@@ -32,7 +32,7 @@ module "charmed_temporal" {
     channel  = var.postgresql_channel
     base     = var.postgresql_base
     config = {
-      profile = "testing"
+      profile = "production"
     }
   }
 

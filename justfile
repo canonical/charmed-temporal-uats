@@ -148,7 +148,7 @@ apply temporal_channel="1.31/edge" temporal_worker_channel="2.0/edge" postgresql
                 --model "${server_model}" \
                 --channel "${postgresql_channel}" \
                 --constraints arch=amd64 \
-                --config profile=testing \
+                --config profile=production \
                 --trust \
                 --force
         fi
@@ -240,8 +240,14 @@ recreate-db-relations:
         done
     done
 
+    deadline=$((SECONDS + 600))
     for app_endpoint in "${removed[@]}"; do
         until [ -z "$(relation_id "${app_endpoint%%:*}" "${app_endpoint##*:}")" ]; do
+            if [ "${SECONDS}" -ge "${deadline}" ]; then
+                echo "Timed out waiting for ${app_endpoint} to be removed" >&2
+                juju status --model "${model}" --relations
+                exit 1
+            fi
             echo "Waiting for ${app_endpoint} to be removed"
             sleep 5
         done
@@ -271,7 +277,14 @@ retry-setup-schema:
             --delay 2 \
             --timeout 900; then
             echo "temporal-admin schema migration failed (attempt ${attempt}); re-running setup-schema"
+            # Re-running while pgbouncer reloads its backend fails immediately with the same error.
+            jubilant wait 'jubilant.all_active(status, "pgbouncer", "postgresql-k8s")' \
+                --model "${model}" \
+                --successes 10 \
+                --delay 3 \
+                --timeout 600 || true
             juju run --model "${model}" temporal-admin/0 setup-schema --wait 10m || true
+            sleep 30
             continue
         fi
         exit 0
