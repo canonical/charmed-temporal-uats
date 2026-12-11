@@ -27,10 +27,19 @@ Juju >= 3.6
 7. goss
 8. uv
 9. jubilant >= 1.13 (installed as a uv tool: `uv tool install jubilant`)
+10. terraform >= 1.12.2
+11. tflint (only for `just tf-lint`)
 
 ## Testing Architecture
 
 We have `just` targets to deploy Charmed Temporal in 3 models (Temporal Server, Temporal Workers, and COS).
+
+The deployment is done with Terraform (`terraform/`). It uses the `charmed-temporal` module from [charmed-temporal-solutions](https://github.com/canonical/charmed-temporal-solutions), which splits the Temporal server into `temporal-frontend`, `temporal-history`, `temporal-matching` and `temporal-worker`, and connects them to `postgresql-k8s` through `pgbouncer`. The `terraform/` configuration also deploys the Temporal workers, COS Lite, the UI ingress and the self-signed certificates, and creates the cross-model integrations. `just deploy-temporal` packs the worker rocks, pushes them to a local registry, creates the models and runs `just apply`.
+
+`deploy-temporal` also runs two temporary workarounds for `temporal-admin`, described in the `justfile`:
+
+- `recreate-db-relations`: database users created before the schema migration have no access to the Temporal tables, so the relations of the other server applications are re-created after the migration.
+- `retry-setup-schema`: re-runs the `setup-schema` action when the migration fails with a transient `no usable database connection found` error.
 
 For each UAT, we use `goss` to implement pre-flight checks before UATs are executed. We use uv + tox to create virtual environments for the UATs. Each UAT is implemented as a pytest, and utilizes packages like `jubilant` and `lightkube` to interact with the underlying juju and k8s.
 
@@ -44,14 +53,12 @@ UATs can be triggered manually from the GitHub Actions UI against a specific Cha
 
 The workflow will deploy a fresh Temporal stack using the specified channel (e.g. `1.31/candidate`) and run all UAT categories.
 
-A nightly workflow (`nightly-juju4.yaml`) runs the same UATs every night against Juju `4.1/edge` via the team's shared `juju-nightly` workflow, deploying `postgresql-k8s` from `16/stable` with `--force` since `14/stable` does not support Juju 4.
+A weekly workflow (`juju-4-testing.yaml`) runs the same UATs every Monday against Juju `4.1/edge` via the team's shared `juju-testing` workflow, deploying `postgresql-k8s` from `16/stable` with `--force` since `14/stable` does not support Juju 4. Scheduled failures open or update an issue labelled `juju-4` and `bug`.
 
 ### Locally (fresh environment)
 
 ```bash
-sudo -E concierge prepare -p k8s --extra-snaps=astral-uv
-sudo k8s set load-balancer.l2-mode=true load-balancer.cdrs=10.2.0.0/24
-sudo k8s enable ingress load-balancer
+sudo -E concierge prepare -c .github/workflows/custom-concierge.yaml
 sudo k8s kubectl config view --raw > ~/.kube/config
 uv tool install tox
 uv tool install "jubilant>=1.13.0"
@@ -65,3 +72,16 @@ The `track`, `worker_track`, and `risk` arguments are optional and default to `1
 ```bash
 just deploy-temporal 1.31 2.0 beta
 ```
+
+Two more optional arguments set the `postgresql-k8s` channel (default `14/stable`) and whether to force-deploy it (default `false`). When forced, `postgresql-k8s` is deployed with `juju deploy --force` and imported into the Terraform state, because the Terraform provider cannot force a deployment:
+
+```bash
+just deploy-temporal 1.31 2.0 edge 16/stable true
+```
+
+### Terraform recipes
+
+- `just apply [temporal_channel] [worker_channel] [postgresql_channel] [postgresql_force]`: apply the Terraform configuration to the existing UAT models.
+- `just destroy`: destroy the Terraform-managed applications, clear the Terraform state and remove the UAT models.
+- `just tf-fmt`, `just tf-validate`, `just tf-lint`: check formatting, validate the configuration and run tflint.
+- `just get-system-state`: print the Juju status of each model and the Terraform state (useful after a failure).
