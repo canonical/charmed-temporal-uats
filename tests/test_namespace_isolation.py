@@ -39,8 +39,8 @@ async def test_python_workflow(juju_server_model: jubilant.Juju):
 
     logger.info("Ensuring only workflow exists")
 
-    temporal_server_unit_ip = juju_server_model.status().apps["temporal-k8s"].address
-    assert temporal_server_unit_ip != "", "Empty address for temporal-k8s application"
+    temporal_server_unit_ip = juju_server_model.status().apps["temporal-frontend"].address
+    assert temporal_server_unit_ip != "", "Empty address for temporal-frontend application"
 
     client = await temporalio.client.Client.connect(
         f"{temporal_server_unit_ip}:7233", namespace=PYTHON_NAMESPACE
@@ -81,8 +81,8 @@ async def test_go_workflow(juju_server_model: jubilant.Juju):
 
     logger.info("Ensuring only workflow exists")
 
-    temporal_server_unit_ip = juju_server_model.status().apps["temporal-k8s"].address
-    assert temporal_server_unit_ip != "", "Empty address for temporal-k8s application"
+    temporal_server_unit_ip = juju_server_model.status().apps["temporal-frontend"].address
+    assert temporal_server_unit_ip != "", "Empty address for temporal-frontend application"
 
     client = await temporalio.client.Client.connect(
         f"{temporal_server_unit_ip}:7233", namespace=GO_NAMESPACE
@@ -109,8 +109,8 @@ async def test_go_workflow(juju_server_model: jubilant.Juju):
 @pytest.mark.dependency(depends=["test_python_workflow", "test_go_workflow"])
 async def test_namespace_isolation(juju_server_model: jubilant.Juju):
     """Ensure there is no overlap between workflows in python and go namespaces"""
-    temporal_server_unit_ip = juju_server_model.status().apps["temporal-k8s"].address
-    assert temporal_server_unit_ip != "", "Empty address for temporal-k8s application"
+    temporal_server_unit_ip = juju_server_model.status().apps["temporal-frontend"].address
+    assert temporal_server_unit_ip != "", "Empty address for temporal-frontend application"
 
     logger.info("Retrieving all workflow ids in the python namespace")
 
