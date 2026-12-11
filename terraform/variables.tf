@@ -39,6 +39,12 @@ variable "postgresql_channel" {
   default     = "14/stable"
 }
 
+variable "postgresql_base" {
+  description = "Base for the postgresql-k8s charm (14/* runs on ubuntu@22.04, 16/* on ubuntu@24.04)."
+  type        = string
+  default     = "ubuntu@22.04"
+}
+
 variable "nginx_ingress_integrator_channel" {
   description = "Channel for the nginx-ingress-integrator charm."
   type        = string

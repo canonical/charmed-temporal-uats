@@ -30,6 +30,7 @@ module "charmed_temporal" {
   postgresql = {
     app_name = "postgresql-k8s"
     channel  = var.postgresql_channel
+    base     = var.postgresql_base
     config = {
       profile = "testing"
     }

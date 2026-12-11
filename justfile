@@ -131,6 +131,11 @@ apply temporal_channel="1.31/edge" temporal_worker_channel="2.0/edge" postgresql
     tf_vars+=" -var temporal_channel=${temporal_channel}"
     tf_vars+=" -var temporal_worker_channel=${temporal_worker_channel}"
     tf_vars+=" -var postgresql_channel=${postgresql_channel}"
+    # The solutions module defaults the postgresql-k8s base to ubuntu@22.04, which only 14/* supports.
+    case "${postgresql_channel}" in
+        14/*) tf_vars+=" -var postgresql_base=ubuntu@22.04" ;;
+        *) tf_vars+=" -var postgresql_base=ubuntu@24.04" ;;
+    esac
     tf_vars+=" -var worker_python_image=localhost:5000/worker-python:dev"
     tf_vars+=" -var worker_go_image=localhost:5000/worker-go:dev"
 
