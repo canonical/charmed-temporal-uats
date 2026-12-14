@@ -36,7 +36,7 @@ We have `just` targets to deploy Charmed Temporal in 3 models (Temporal Server, 
 
 The deployment is done with Terraform (`terraform/`). It uses the `charmed-temporal` module from [charmed-temporal-solutions](https://github.com/canonical/charmed-temporal-solutions), which splits the Temporal server into `temporal-frontend`, `temporal-history`, `temporal-matching` and `temporal-worker`, and connects them to `postgresql-k8s` through `pgbouncer`. The `terraform/` configuration also deploys the Temporal workers, COS Lite, the UI ingress and the self-signed certificates, and creates the cross-model integrations. `just deploy-temporal` packs the worker rocks, pushes them to a local registry, creates the models and runs `just apply`.
 
-The `justfile` keeps a temporary workaround for `temporal-admin`, currently disabled in `deploy-temporal`:
+`deploy-temporal` also runs a temporary workaround for `temporal-admin`, described in the `justfile`:
 
 - `recreate-db-relations`: database users created before the schema migration have no access to the Temporal tables, so the relations of the other server applications are re-created after the migration.
 

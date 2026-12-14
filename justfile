@@ -234,7 +234,7 @@ recreate-db-relations:
         for endpoint in db visibility; do
             id="$(relation_id "${app}" "${endpoint}")"
             if [ -n "${id}" ] && [ "${id}" != "${owner[${endpoint}]}" ]; then
-                juju remove-relation --model "${model}" "${app}:${endpoint}" pgbouncer:database
+                juju remove-relation --model "${model}" "${app}:${endpoint}" pgbouncer:database --force
                 removed+=("${app}:${endpoint}")
             fi
         done
@@ -324,10 +324,8 @@ deploy-temporal temporal_track="1.31" temporal_worker_track="2.0" temporal_risk=
 
     just apply "${temporal_track}/${temporal_risk}" "${temporal_worker_track}/${temporal_risk}" "${postgresql_channel}" "${postgresql_force}"
 
-    # TODO: remove both steps (and the recreate-db-relations recipe) if the servers keep reaching active
-    # without them now that the connection caps let temporal-admin migrate on the first attempt.
-    # just recreate-db-relations
-    # just apply "${temporal_track}/${temporal_risk}" "${temporal_worker_track}/${temporal_risk}" "${postgresql_channel}" "${postgresql_force}"
+    just recreate-db-relations
+    just apply "${temporal_track}/${temporal_risk}" "${temporal_worker_track}/${temporal_risk}" "${postgresql_channel}" "${postgresql_force}"
 
     just create-namespaces
 
