@@ -36,10 +36,9 @@ We have `just` targets to deploy Charmed Temporal in 3 models (Temporal Server, 
 
 The deployment is done with Terraform (`terraform/`). It uses the `charmed-temporal` module from [charmed-temporal-solutions](https://github.com/canonical/charmed-temporal-solutions), which splits the Temporal server into `temporal-frontend`, `temporal-history`, `temporal-matching` and `temporal-worker`, and connects them to `postgresql-k8s` through `pgbouncer`. The `terraform/` configuration also deploys the Temporal workers, COS Lite, the UI ingress and the self-signed certificates, and creates the cross-model integrations. `just deploy-temporal` packs the worker rocks, pushes them to a local registry, creates the models and runs `just apply`.
 
-`deploy-temporal` also runs two temporary workarounds for `temporal-admin`, described in the `justfile`:
+The `justfile` keeps a temporary workaround for `temporal-admin`, currently disabled in `deploy-temporal`:
 
 - `recreate-db-relations`: database users created before the schema migration have no access to the Temporal tables, so the relations of the other server applications are re-created after the migration.
-- `retry-setup-schema`: re-runs the `setup-schema` action when the migration fails with a transient `no usable database connection found` error.
 
 For each UAT, we use `goss` to implement pre-flight checks before UATs are executed. We use uv + tox to create virtual environments for the UATs. Each UAT is implemented as a pytest, and utilizes packages like `jubilant` and `lightkube` to interact with the underlying juju and k8s.
 

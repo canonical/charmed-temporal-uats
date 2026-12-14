@@ -253,49 +253,6 @@ recreate-db-relations:
         done
     done
 
-# TODO: remove once temporal-admin treats "no usable database connection found" as a transient error.
-# Re-creating the db relations makes pgbouncer reload, and temporal-admin re-runs the schema migration on the
-# resulting relation-changed events. temporal-sql-tool can then hit a dropped connection ("no usable database
-# connection found") that temporal-admin classifies as a non-permission failure, leaving the unit blocked even
-# though the schema is already migrated. Re-running the idempotent `setup-schema` action recovers it.
-[private]
-retry-setup-schema:
-    #!/usr/bin/bash
-    set -euxo pipefail
-
-    model="temporal-server-uats-$(just get-model-suffix)"
-    # Require the apps to stay active for ~60s so a migration re-run triggered by the re-created relations
-    # is not missed while temporal-admin still reports its previous active status.
-    ready='jubilant.all_active(status, "temporal-admin", "temporal-frontend", "temporal-history", "temporal-matching", "temporal-worker")'
-    migration_failed='jubilant.any_blocked(status, "temporal-admin") and "migration failed" in status.apps["temporal-admin"].app_status.message'
-
-    for attempt in 1 2 3; do
-        if ! jubilant wait "${ready}" \
-            --model "${model}" \
-            --error "${migration_failed}" \
-            --successes 30 \
-            --delay 2 \
-            --timeout 900; then
-            echo "temporal-admin schema migration failed (attempt ${attempt}); re-running setup-schema"
-            # The blocked status hides the temporal-sql-tool error, so print the unit's recent warnings and errors.
-            juju debug-log --model "${model}" --include temporal-admin/0 --level WARNING --replay --no-tail | tail -n 100 || true
-            # Re-running while pgbouncer reloads its backend fails immediately with the same error.
-            jubilant wait 'jubilant.all_active(status, "pgbouncer", "postgresql-k8s")' \
-                --model "${model}" \
-                --successes 10 \
-                --delay 3 \
-                --timeout 600 || true
-            juju run --model "${model}" temporal-admin/0 setup-schema --wait 10m \
-                || juju debug-log --model "${model}" --include temporal-admin/0 --level WARNING --replay --no-tail | tail -n 100 \
-                || true
-            sleep 30
-            continue
-        fi
-        exit 0
-    done
-
-    jubilant wait "${ready}" --model "${model}" --successes 30 --delay 2 --timeout 120
-
 # Check Terraform formatting
 tf-fmt:
     terraform -chdir=terraform fmt -check -recursive
@@ -367,10 +324,10 @@ deploy-temporal temporal_track="1.31" temporal_worker_track="2.0" temporal_risk=
 
     just apply "${temporal_track}/${temporal_risk}" "${temporal_worker_track}/${temporal_risk}" "${postgresql_channel}" "${postgresql_force}"
 
-    # TODO: remove both steps once temporal-admin grants the migrated tables to every relation user.
-    just recreate-db-relations
-    just apply "${temporal_track}/${temporal_risk}" "${temporal_worker_track}/${temporal_risk}" "${postgresql_channel}" "${postgresql_force}"
-    just retry-setup-schema
+    # TODO: remove both steps (and the recreate-db-relations recipe) if the servers keep reaching active
+    # without them now that the connection caps let temporal-admin migrate on the first attempt.
+    # just recreate-db-relations
+    # just apply "${temporal_track}/${temporal_risk}" "${temporal_worker_track}/${temporal_risk}" "${postgresql_channel}" "${postgresql_force}"
 
     just create-namespaces
 
