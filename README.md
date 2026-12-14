@@ -36,8 +36,9 @@ We have `just` targets to deploy Charmed Temporal in 3 models (Temporal Server, 
 
 The deployment is done with Terraform (`terraform/`). It uses the `charmed-temporal` module from [charmed-temporal-solutions](https://github.com/canonical/charmed-temporal-solutions), which splits the Temporal server into `temporal-frontend`, `temporal-history`, `temporal-matching` and `temporal-worker`, and connects them to `postgresql-k8s` through `pgbouncer`. The `terraform/` configuration also deploys the Temporal workers, COS Lite, the UI ingress and the self-signed certificates, and creates the cross-model integrations. `just deploy-temporal` packs the worker rocks, pushes them to a local registry, creates the models and runs `just apply`.
 
-`deploy-temporal` also runs a temporary workaround for `temporal-admin`, described in the `justfile`:
+`deploy-temporal` also runs temporary workarounds, described in the `justfile`:
 
+- `create-health-check-alias`: `temporal-k8s` checks its health against the hard-coded `temporal-k8s:7236`, which does not exist with the module's app names, so Kubernetes restarts the server containers about every 15 minutes. A `temporal-k8s` Service pointing at `temporal-frontend` keeps the check passing.
 - `recreate-db-relations`: database users created before the schema migration have no access to the Temporal tables, so the relations of the other server applications are re-created after the migration.
 
 For each UAT, we use `goss` to implement pre-flight checks before UATs are executed. We use uv + tox to create virtual environments for the UATs. Each UAT is implemented as a pytest, and utilizes packages like `jubilant` and `lightkube` to interact with the underlying juju and k8s.
