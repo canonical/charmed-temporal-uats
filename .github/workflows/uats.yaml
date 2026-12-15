@@ -41,7 +41,7 @@ jobs:
     # base image from public.ecr.aws are data-quota'd per IP, and GitHub-hosted
     # runners share IPs that are frequently already exhausted.
     runs-on: self-hosted-linux-amd64-resolute-large
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       matrix:
         uat:

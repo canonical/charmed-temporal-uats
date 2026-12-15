@@ -60,7 +60,6 @@ cleanup-models suffix="" cleanup_all_uat_models="true":
 [private]
 create-models suffix="fixed" cleanup_all_uat_models="true":
     just cleanup-models ${suffix} ${cleanup_all_uat_models}
-    just reset-terraform-state
 
     juju add-model temporal-server-uats-${suffix}
     juju model-config update-status-hook-interval=10s
@@ -92,23 +91,13 @@ destroy-all-models: destroy-server-model destroy-workers-model destroy-cos-model
 
 # Initialize the Terraform working directory
 initialize:
-    #!/usr/bin/bash
-    set -euxo pipefail
+    terraform -chdir=terraform init
 
-    if [ ! -d terraform/.terraform ]; then
-        terraform -chdir=terraform init
-    fi
-
-# Every UAT run deploys into freshly created models, so any previous state is stale.
+# Every UAT run deploys into freshly created models, so any previous state is stale. Removing the module cache and
+# lock file makes the next `initialize` fetch the mutable `track/*` module refs and providers again.
 [private]
-reset-terraform-state: initialize
-    #!/usr/bin/bash
-    set -euo pipefail
-
-    resources="$(terraform -chdir=terraform state list 2>/dev/null || true)"
-    if [ -n "${resources}" ]; then
-        terraform -chdir=terraform state rm ${resources}
-    fi
+reset-terraform:
+    rm -rf terraform/.terraform terraform/.terraform.lock.hcl terraform/terraform.tfstate terraform/terraform.tfstate*.backup
 
 # Deploy the Temporal applications, workers and COS Lite into the existing UAT models with Terraform
 apply temporal_channel="1.31/edge" temporal_worker_channel="2.0/edge" postgresql_channel="14/stable" postgresql_force="false": initialize
@@ -159,19 +148,23 @@ apply temporal_channel="1.31/edge" temporal_worker_channel="2.0/edge" postgresql
 
     terraform -chdir=terraform apply -auto-approve ${tf_vars}
 
-# Destroy the Terraform-managed applications and the UAT models
+# Destroy the Terraform-managed applications, then remove the Terraform state and cache and every UAT model
 destroy:
     #!/usr/bin/bash
     set -euxo pipefail
 
-    model_suffix="$(just get-model-suffix)"
+    # Without exactly one set of UAT models the model lookups below fail, so the Terraform destroy is skipped.
+    model_suffix="$(just get-model-suffix || true)"
     server_model="temporal-server-uats-${model_suffix}"
     workers_model="temporal-workers-uats-${model_suffix}"
     cos_model="cos-uats-${model_suffix}"
 
-    if SERVER_MODEL_UUID=$(juju show-model ${server_model} --format=json | jq -er ".\"${server_model}\"[\"model-uuid\"]" 2>/dev/null) \
+    # The existing state and module cache are kept until Terraform has destroyed what it manages.
+    if [ -n "${model_suffix}" ] && [ -s terraform/terraform.tfstate ] \
+        && SERVER_MODEL_UUID=$(juju show-model ${server_model} --format=json | jq -er ".\"${server_model}\"[\"model-uuid\"]" 2>/dev/null) \
         && WORKERS_MODEL_UUID=$(juju show-model ${workers_model} --format=json | jq -er ".\"${workers_model}\"[\"model-uuid\"]" 2>/dev/null) \
         && COS_MODEL_UUID=$(juju show-model ${cos_model} --format=json | jq -er ".\"${cos_model}\"[\"model-uuid\"]" 2>/dev/null); then
+        just initialize
         terraform -chdir=terraform destroy -auto-approve \
             -var "server_model_uuid=${SERVER_MODEL_UUID}" \
             -var "server_model_name=${server_model}" \
@@ -179,9 +172,9 @@ destroy:
             -var "cos_model_uuid=${COS_MODEL_UUID}" || true
     fi
 
-    just reset-terraform-state
+    just reset-terraform
 
-    just cleanup-models "${model_suffix}" false
+    just cleanup-models
 
 # TODO: remove once canonical/temporal-k8s-operator#247 is released.
 # temporal-k8s hard-codes its pebble `alive` check to `temporal-k8s:7236`, but the solutions module names the
@@ -208,7 +201,7 @@ create-health-check-alias:
           targetPort: 7236
     EOF
 
-# TODO: remove once temporal-admin grants the migrated tables to every relation user.
+# TODO: remove once canonical/temporal-admin-k8s-operator#127 grants the migrated tables to every relation user.
 # Each Temporal server app gets its own PostgreSQL user through pgbouncer (`relation_id_<id>`). Users created
 # before temporal-admin migrates the schema are never granted access to the new tables, so their services fail
 # with "permission denied for table schema_version". Remove every db/visibility relation that does not belong to
@@ -317,7 +310,7 @@ pack-worker-go debug="":
     #!/usr/bin/bash
     set -x
 
-    debug_options=$(if [ -n "{debug}" ]; then echo "--debug"; fi)
+    debug_options=$(if [ -n "${debug}" ]; then echo "--debug"; fi)
     cd worker_go && rockcraft pack ${debug_options}
 
 # Lint source code
@@ -345,6 +338,9 @@ deploy-temporal temporal_track="1.31" temporal_worker_track="2.0" temporal_risk=
 
     suffix=$(head /dev/urandom | tr -dc a-z0-9 | head -c 10)
 
+    # Fresh deployment: destroy the previous one (Terraform resources, state, module cache, models), then
+    # `apply` runs a fresh `initialize` before applying.
+    just destroy
     just create-models ${suffix}
     just create-health-check-alias
 
@@ -362,7 +358,7 @@ get-model-suffix:
 
     model_suffixes=$(juju models | grep uats | awk '{print $1}' | sed s/*//g | rev | cut -d- -f1 | rev | sort -u)
 
-    if [ "$(echo \"${model_suffixes} | wc -l)" != "1" ]; then
+    if [ "$(echo "${model_suffixes}" | wc -l)" != "1" ]; then
         exit 1;
     fi
 

@@ -34,7 +34,7 @@ Juju >= 3.6
 
 We have `just` targets to deploy Charmed Temporal in 3 models (Temporal Server, Temporal Workers, and COS).
 
-The deployment is done with Terraform (`terraform/`). It uses the `charmed-temporal` module from [charmed-temporal-solutions](https://github.com/canonical/charmed-temporal-solutions), which splits the Temporal server into `temporal-frontend`, `temporal-history`, `temporal-matching` and `temporal-worker`, and connects them to `postgresql-k8s` through `pgbouncer`. The `terraform/` configuration also deploys the Temporal workers, COS Lite, the UI ingress and the self-signed certificates, and creates the cross-model integrations. `just deploy-temporal` packs the worker rocks, pushes them to a local registry, creates the models and runs `just apply`.
+The deployment is done with Terraform (`terraform/`). It uses the `charmed-temporal` module from [charmed-temporal-solutions](https://github.com/canonical/charmed-temporal-solutions), which splits the Temporal server into `temporal-frontend`, `temporal-history`, `temporal-matching` and `temporal-worker`, and connects them to `postgresql-k8s` through `pgbouncer`. The `terraform/` configuration also deploys the Temporal workers, COS Lite, the UI ingress and the self-signed certificates, and creates the cross-model integrations. `just deploy-temporal` packs the worker rocks, pushes them to a local registry, runs `just destroy` to remove any previous deployment, creates the models and runs `just apply` (which always runs a fresh `terraform init`).
 
 `deploy-temporal` also runs temporary workarounds, described in the `justfile`:
 
@@ -82,6 +82,6 @@ just deploy-temporal 1.31 2.0 edge 16/stable true
 ### Terraform recipes
 
 - `just apply [temporal_channel] [worker_channel] [postgresql_channel] [postgresql_force]`: apply the Terraform configuration to the existing UAT models.
-- `just destroy`: destroy the Terraform-managed applications, clear the Terraform state and remove the UAT models.
+- `just destroy`: destroy the Terraform-managed applications, remove the Terraform state, lock file and module cache (`terraform/.terraform`), and remove all UAT models.
 - `just tf-fmt`, `just tf-validate`, `just tf-lint`: check formatting, validate the configuration and run tflint.
 - `just get-system-state`: print the Juju status of each model and the Terraform state (useful after a failure).
