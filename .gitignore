@@ -9,3 +9,10 @@ tests/*.egg-info/
 uv.lock.bak
 *.egg-info/
 build/
+
+# Terraform
+**/.terraform/
+**/terraform.tfstate
+**/terraform.tfstate*.backup
+**/*.tfplan
+terraform/.terraform.lock.hcl

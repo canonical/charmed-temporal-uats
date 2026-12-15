@@ -44,12 +44,12 @@ ALLOWED = "allowed"
 DENIED = "denied"
 UNAUTHENTICATED = "unauthenticated"
 
-APP_NAME = "temporal-k8s"
+APP_NAME = "temporal-frontend"
 UNIT = f"{APP_NAME}/0"
 OPENFGA_APP = "openfga-k8s"
-ADMIN_APP = "temporal-admin-k8s"
+ADMIN_APP = "temporal-admin"
 SSC_APP = "self-signed-certificates"
-UI_APP = "temporal-ui-k8s"
+UI_APP = "temporal-ui"
 UI_PORT = 8080
 WORKER_APPS = ("temporal-worker-k8s-python", "temporal-worker-k8s-go")
 WORKER_CONTAINER = "temporal-worker"
