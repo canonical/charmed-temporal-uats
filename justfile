@@ -176,31 +176,6 @@ destroy:
 
     just cleanup-models
 
-# TODO: remove once canonical/temporal-k8s-operator#247 is released.
-# temporal-k8s hard-codes its pebble `alive` check to `temporal-k8s:7236`, but the solutions module names the
-# frontend `temporal-frontend`. The check never passes, so Kubernetes restarts the server containers about every
-# 15 minutes, wiping anything the UATs installed in them (e.g. the auth suite's fake IdP CA). This Service gives
-# that hostname to the frontend's internal-frontend port.
-[private]
-create-health-check-alias:
-    #!/usr/bin/bash
-    set -euxo pipefail
-
-    model="temporal-server-uats-$(just get-model-suffix)"
-    kubectl apply --namespace "${model}" -f - <<EOF
-    apiVersion: v1
-    kind: Service
-    metadata:
-      name: temporal-k8s
-    spec:
-      selector:
-        app.kubernetes.io/name: temporal-frontend
-      ports:
-        - name: internal-frontend
-          port: 7236
-          targetPort: 7236
-    EOF
-
 # TODO: remove once canonical/temporal-admin-k8s-operator#127 grants the migrated tables to every relation user.
 # Each Temporal server app gets its own PostgreSQL user through pgbouncer (`relation_id_<id>`). Users created
 # before temporal-admin migrates the schema are never granted access to the new tables, so their services fail
@@ -342,7 +317,6 @@ deploy-temporal temporal_track="1.31" temporal_worker_track="2.0" temporal_risk=
     # `apply` runs a fresh `initialize` before applying.
     just destroy
     just create-models ${suffix}
-    just create-health-check-alias
 
     just apply "${temporal_track}/${temporal_risk}" "${temporal_worker_track}/${temporal_risk}" "${postgresql_channel}" "${postgresql_force}"
 
