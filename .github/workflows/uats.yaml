@@ -5,8 +5,8 @@ on:
     paths-ignore:
       - '**.md'
   schedule:
-    # Nightly against the channel head (defaults below), offset from the top of the hour.
-    - cron: "17 2 * * *"
+    # Weekly on Monday against the channel head (defaults below), offset from the top of the hour.
+    - cron: "17 2 * * 1"
   workflow_dispatch:
     inputs:
       server-track:
