@@ -2,6 +2,11 @@ name: UAT tests
 
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
+  schedule:
+    # Nightly against the channel head (defaults below), offset from the top of the hour.
+    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       server-track:
@@ -28,6 +33,9 @@ on:
           - beta
           - candidate
           - stable
+
+permissions:
+  contents: read
 
 env:
   JUJU_CHANNEL: "3.6/stable"
@@ -104,6 +112,22 @@ jobs:
       - name: Execute UATs
         run: just ${{ matrix.uat }}
 
+      # The steps below also run when the job is cancelled or hits timeout-minutes, so a stuck deployment
+      # still leaves evidence.
       - name: Get system state (if failure)
-        if: failure()
+        if: failure() || cancelled()
         run: just get-system-state
+
+      - name: Collect artifacts
+        if: failure() || cancelled()
+        run: just collect-artifacts
+
+      - name: Upload artifacts
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.uat }}-artifacts
+          path: |
+            artifacts/
+            report-*.xml
+          retention-days: 7

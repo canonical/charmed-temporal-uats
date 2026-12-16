@@ -348,6 +348,7 @@ uats-namespace-isolation server_model="" workers_model="" cos_model="":
     model_suffix=$(just get-model-suffix)
 
     tox -e uats-namespace-isolation -- \
+        --junitxml="report-uats-namespace-isolation.xml" \
         --server-model="${server_model:-temporal-server-uats-${model_suffix}}" \
         --workers-model="${workers_model:-temporal-workers-uats-${model_suffix}}" \
         --cos-model="${cos_model:-cos-uats-${model_suffix}}"
@@ -361,6 +362,7 @@ uats-ingress server_model="" workers_model="" cos_model="":
     model_suffix=$(just get-model-suffix)
 
     tox -e uats-ingress -- \
+        --junitxml="report-uats-ingress.xml" \
         --server-model="${server_model:-temporal-server-uats-${model_suffix}}" \
         --workers-model="${workers_model:-temporal-workers-uats-${model_suffix}}" \
         --cos-model="${cos_model:-cos-uats-${model_suffix}}"
@@ -384,6 +386,7 @@ uats-cos server_model="" workers_model="" cos_model="":
     goss --gossfile cos.goss.yaml validate --retry-timeout=1200s --sleep 60s --color
 
     tox -e uats-cos -- \
+        --junitxml="report-uats-cos.xml" \
         --server-model="${server_model:-temporal-server-uats-${model_suffix}}" \
         --workers-model="${workers_model:-temporal-workers-uats-${model_suffix}}" \
         --cos-model="${cos_model:-cos-uats-${model_suffix}}"
@@ -398,6 +401,7 @@ uats-auth server_model="" workers_model="" cos_model="":
     model_suffix=$(just get-model-suffix)
 
     tox -e uats-auth -- \
+        --junitxml="report-uats-auth.xml" \
         --server-model="${server_model:-temporal-server-uats-${model_suffix}}" \
         --workers-model="${workers_model:-temporal-workers-uats-${model_suffix}}" \
         --cos-model="${cos_model:-cos-uats-${model_suffix}}"
@@ -433,3 +437,35 @@ get-system-state:
 
     terraform -chdir=terraform state list || true
     echo "---"
+
+# Collect Juju, Kubernetes and Terraform state of every UAT model for debugging a failed run
+collect-artifacts out_dir="artifacts":
+    #!/usr/bin/bash
+    set -uo pipefail
+
+    mkdir -p "${out_dir}"
+
+    # juju, kubectl, terraform and k8s are snaps: a confined snap cannot write to a file descriptor it did not
+    # open, so redirecting them straight to a file leaves it empty. Writing through `cat` is unconfined.
+    capture() {
+        local file="$1"
+        shift
+        "$@" 2>&1 | cat > "${file}"
+    }
+
+    model_suffix=$(just get-model-suffix)
+
+    for model in "temporal-server-uats-${model_suffix}" "temporal-workers-uats-${model_suffix}" "cos-uats-${model_suffix}"; do
+        capture "${out_dir}/${model}-juju-status.txt" juju status --model "${model}" --relations --storage
+        capture "${out_dir}/${model}-juju-debug-log.txt" juju debug-log --model "${model}" --replay --no-tail
+        capture "${out_dir}/${model}-kubectl-describe-pods.txt" kubectl describe pods -n "${model}"
+        capture "${out_dir}/${model}-pod-logs.txt" \
+            kubectl logs -n "${model}" --all-containers --ignore-errors --prefix --tail=2000 -l 'app.kubernetes.io/name'
+    done
+
+    capture "${out_dir}/terraform-state.txt" terraform -chdir=terraform state list
+    capture "${out_dir}/k8s-status.txt" sudo k8s status
+    capture "${out_dir}/disk.txt" df -h
+
+    # Empty files point at a command that failed silently.
+    find "${out_dir}" -type f -empty -printf 'empty: %f\n'
