@@ -265,10 +265,11 @@ create-namespaces:
 
     model_suffix="$(just get-model-suffix)"
     juju switch "temporal-server-uats-${model_suffix}"
+    # Wait for every server role, not only the frontend: starting a workflow needs history and matching.
     jubilant wait \
-        'jubilant.all_active(status, "temporal-frontend", "temporal-admin")' \
+        'jubilant.all_active(status, "temporal-frontend", "temporal-history", "temporal-matching", "temporal-worker", "temporal-admin")' \
         --model "temporal-server-uats-${model_suffix}" \
-        --error 'jubilant.any_error(status, "temporal-frontend", "temporal-admin")' \
+        --error 'jubilant.any_error(status, "temporal-frontend", "temporal-history", "temporal-matching", "temporal-worker", "temporal-admin")' \
         --timeout 1800
     juju run temporal-admin/0 cli args="operator namespace create --namespace worker-go-namespace --retention 3d" --wait 2m
     juju run temporal-admin/0 cli args="operator namespace create --namespace worker-python-namespace --retention 3d" --wait 2m
@@ -453,15 +454,17 @@ collect-artifacts out_dir="artifacts":
         "$@" 2>&1 | cat > "${file}"
     }
 
-    model_suffix=$(just get-model-suffix)
-
-    for model in "temporal-server-uats-${model_suffix}" "temporal-workers-uats-${model_suffix}" "cos-uats-${model_suffix}"; do
-        capture "${out_dir}/${model}-juju-status.txt" juju status --model "${model}" --relations --storage
-        capture "${out_dir}/${model}-juju-debug-log.txt" juju debug-log --model "${model}" --replay --no-tail
-        capture "${out_dir}/${model}-kubectl-describe-pods.txt" kubectl describe pods -n "${model}"
-        capture "${out_dir}/${model}-pod-logs.txt" \
-            kubectl logs -n "${model}" --all-containers --ignore-errors --prefix --tail=2000 -l 'app.kubernetes.io/name'
-    done
+    if model_suffix=$(just get-model-suffix); then
+        for model in "temporal-server-uats-${model_suffix}" "temporal-workers-uats-${model_suffix}" "cos-uats-${model_suffix}"; do
+            capture "${out_dir}/${model}-juju-status.txt" juju status --model "${model}" --relations --storage
+            capture "${out_dir}/${model}-juju-debug-log.txt" juju debug-log --model "${model}" --replay --no-tail
+            capture "${out_dir}/${model}-kubectl-describe-pods.txt" kubectl describe pods -n "${model}"
+            capture "${out_dir}/${model}-pod-logs.txt" \
+                kubectl logs -n "${model}" --all-containers --ignore-errors --prefix --tail=2000 -l 'app.kubernetes.io/name'
+        done
+    else
+        echo "No unique set of UAT models found; skipping per-model artifacts."
+    fi
 
     capture "${out_dir}/terraform-state.txt" terraform -chdir=terraform state list
     capture "${out_dir}/k8s-status.txt" sudo k8s status
