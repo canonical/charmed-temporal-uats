@@ -83,4 +83,8 @@ just deploy-temporal 1.31 2.0 edge 16/stable true
 - `just apply [temporal_channel] [worker_channel] [postgresql_channel] [postgresql_force]`: apply the Terraform configuration to the existing UAT models.
 - `just destroy`: destroy the Terraform-managed applications, remove the Terraform state, lock file and module cache (`terraform/.terraform`), and remove all UAT models.
 - `just tf-fmt`, `just tf-validate`, `just tf-lint`: check formatting, validate the configuration and run tflint.
+
+### Debugging recipes
+
 - `just get-system-state`: print the Juju status of each model and the Terraform state (useful after a failure).
+- `just collect-artifacts [out_dir]`: write the Juju status and debug log, pod descriptions and logs of each UAT model, and the Terraform state, to `artifacts/` (CI uploads them, with the pytest JUnit report, when a UAT job fails or is cancelled).

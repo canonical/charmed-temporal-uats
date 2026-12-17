@@ -16,3 +16,7 @@ build/
 **/terraform.tfstate*.backup
 **/*.tfplan
 terraform/.terraform.lock.hcl
+
+# UAT reports and failure diagnostics
+report-*.xml
+artifacts/
