@@ -422,16 +422,18 @@ get-system-state:
     df -h
     echo "---"
 
-    model_suffix=$(just get-model-suffix)
+    if model_suffix=$(just get-model-suffix); then
+        juju status --model "temporal-server-uats-${model_suffix}" --color --relations --storage
+        echo "---"
 
-    juju status --model "temporal-server-uats-${model_suffix}" --color --relations --storage
-    echo "---"
+        juju status --model "temporal-workers-uats-${model_suffix}" --color --relations --storage
+        echo "---"
 
-    juju status --model "temporal-workers-uats-${model_suffix}" --color --relations --storage
-    echo "---"
-
-    juju status --model "cos-uats-${model_suffix}" --color --relations --storage
-    echo "---"
+        juju status --model "cos-uats-${model_suffix}" --color --relations --storage
+        echo "---"
+    else
+        echo "No UAT models found; skipping per-model status."
+    fi
 
     sudo k8s status
     echo "---"
@@ -460,7 +462,7 @@ collect-artifacts out_dir="artifacts":
             capture "${out_dir}/${model}-juju-debug-log.txt" juju debug-log --model "${model}" --replay --no-tail
             capture "${out_dir}/${model}-kubectl-describe-pods.txt" kubectl describe pods -n "${model}"
             capture "${out_dir}/${model}-pod-logs.txt" \
-                kubectl logs -n "${model}" --all-containers --ignore-errors --prefix --tail=2000 -l 'app.kubernetes.io/name'
+                kubectl logs -n "${model}" --all-pods --all-containers --ignore-errors --prefix --tail=2000
         done
     else
         echo "No unique set of UAT models found; skipping per-model artifacts."
